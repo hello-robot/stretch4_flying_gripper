@@ -38,6 +38,17 @@ def get_base_parser(description):
     parser.add_argument("--use_system_speeds", action="store_true", default=False, help="Use the system speeds for the robot joints instead of the gamepad speeds.")
     return parser
 
+GRIPPER_JOINTS = ('stretch_gripper', 'parallel_gripper')
+"""End-of-arm gripper joints teleop knows how to drive: SG4 and PG4 (parallel jaw gripper)."""
+
+def get_gripper_joint(params):
+    """The gripper joint of the tool the robot has configured, e.g. 'parallel_gripper' for a PG4."""
+    tool_devices = params.get(params['robot']['tool'], {}).get('devices', {})
+    for name in GRIPPER_JOINTS:
+        if name in tool_devices:
+            return name
+    raise ValueError(f"Tool {params['robot']['tool']} has no supported gripper (expected one of {GRIPPER_JOINTS})")
+
 def initialize_teleop_hardware(args, check_urdf_valid:bool = False):
     speed_mapping = {
         'low': 'slow',
@@ -66,6 +77,7 @@ def initialize_teleop_hardware(args, check_urdf_valid:bool = False):
     
     params = RobotParams().get_params()[1]
     motion_prof = speed_mapping[args.speed]
+    gripper_joint = get_gripper_joint(params)
 
     accel_vel_dict = {
         'accel_base_xy': params['omnibase']['motion'][motion_prof]['accel_xy_m'],
@@ -83,8 +95,9 @@ def initialize_teleop_hardware(args, check_urdf_valid:bool = False):
         'vel_yaw': params['wrist_yaw']['motion'][motion_prof]['vel'],
         'vel_pitch': params['wrist_pitch']['motion'][motion_prof]['vel'],
         'vel_roll': params['wrist_roll']['motion'][motion_prof]['vel'],
-        'vel_grip': params['stretch_gripper']['motion'][motion_prof]['vel'],
-        'acc_grip': params['stretch_gripper']['motion'][motion_prof]['accel']
+        'vel_grip': params[gripper_joint]['motion'][motion_prof]['vel'],
+        'acc_grip': params[gripper_joint]['motion'][motion_prof]['accel'],
+        'gripper_joint': gripper_joint
     }
     print(accel_vel_dict)
     
